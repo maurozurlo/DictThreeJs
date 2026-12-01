@@ -5,7 +5,10 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { SCREEN_GRADE_BY_TIER, SCREEN_GRADE_FADE_SECONDS, type ScreenGradeParams } from '../Constants/ScreenGrade';
+import {
+    SCREEN_GRADE_BY_TIER, SCREEN_GRADE_EXEMPT_ALPHA, SCREEN_GRADE_EXEMPT_BAND, SCREEN_GRADE_FADE_SECONDS,
+    type ScreenGradeParams,
+} from '../Constants/ScreenGrade';
 import { useGameStore } from '../Stores/GameState';
 import {
     retargetScreenGradeFade,
@@ -21,7 +24,7 @@ const COMPOSER_SAMPLES = 4;
 /**
  * Colour grade in display space. The composer target holds premultiplied colour over a
  * transparent clear, so the grade runs on un-premultiplied colour and re-premultiplies —
- * empty pixels stay exactly empty.
+ * empty pixels stay exactly empty. Pixels at SCREEN_GRADE_EXEMPT_ALPHA skip the grade.
  */
 const GRADE_SHADER = {
     uniforms: {
@@ -61,6 +64,11 @@ const GRADE_SHADER = {
             vec4 src = texture2D(tDiffuse, vUv);
             if (src.a <= 0.0) { gl_FragColor = src; return; }
             vec3 c = src.rgb / src.a;
+            // Grade-exempt pixels (marker alpha): ungraded, opaque.
+            if (abs(src.a - ${SCREEN_GRADE_EXEMPT_ALPHA.toFixed(4)}) < ${SCREEN_GRADE_EXEMPT_BAND.toFixed(4)}) {
+                gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+                return;
+            }
             c = mix(vec3(dot(c, LUMA)), c, saturation);
             c = (c - 0.5) * contrast + 0.5;
             c *= brightness;

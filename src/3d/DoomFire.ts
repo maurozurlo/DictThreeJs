@@ -4,7 +4,8 @@
  * Two shared simulations (flames, smoke) tick at DOOM_FIRE_TICK_HZ into RGBA DataTextures.
  * `applyDoomFire` patches a barrel's fire material so its flame cards sample the flame sim and
  * its smoke card samples the smoke sim (the ground-debris card keeps the atlas texture), with
- * the flames drawn self-lit and the smoke card swaying at its top. Every barrel shares the
+ * the flames drawn self-lit and exempt from the tier screen grade (SCREEN_GRADE_EXEMPT_ALPHA),
+ * and the smoke card swaying at its top. Every barrel shares the
  * same two textures; each instance samples them shifted / mirrored so neighbours differ.
  * `DoomFireDriver` (mounted once in StreetView) advances the sims and the shared clock.
  */
@@ -16,6 +17,7 @@ import {
     DOOM_FLAME_SIM, DOOM_SMOKE_COLD, DOOM_SMOKE_HOT, DOOM_SMOKE_PALETTE_SIZE, DOOM_SMOKE_SIM, DOOM_SMOKE_SWAY,
     DOOM_SMOKE_SWAY_PERIOD, type DoomFireSimConfig,
 } from '../Constants/DoomFire';
+import { SCREEN_GRADE_EXEMPT_ALPHA } from '../Constants/ScreenGrade';
 import {
     createFireGrid, fireRng, gradientPalette, igniteBase, stepFire, writeFireRgba, type FireGrid, type FireRng,
 } from '../Utils/DoomFire';
@@ -129,8 +131,16 @@ float doomGlow = 0.0;
 #endif
 `;
 
+// Flames: self-lit, and written premultiplied at the grade-exempt marker alpha so the screen
+// grade passes them through. Everything else on the cards is cutout, written opaque (alpha 1).
 const FRAGMENT_GLOW = /* glsl */`
 outgoingLight = mix(outgoingLight, diffuseColor.rgb, doomGlow);
+if (doomGlow > 0.0) {
+    outgoingLight *= ${f(SCREEN_GRADE_EXEMPT_ALPHA)};
+    diffuseColor.a = ${f(SCREEN_GRADE_EXEMPT_ALPHA)};
+} else {
+    diffuseColor.a = 1.0;
+}
 #include <opaque_fragment>
 `;
 
@@ -157,5 +167,13 @@ export function applyDoomFire(material: THREE.MeshStandardMaterial, seed: number
                 .replace('#include <opaque_fragment>', FRAGMENT_GLOW);
     };
     material.customProgramCacheKey = () => 'doom-fire';
+    // Replace blending: the cards are alpha-tested cutouts, and the written alpha must reach the
+    // composer target as-is (the grade-exempt marker), not blended with what is behind.
+    material.blending = THREE.CustomBlending;
+    material.blendEquation = THREE.AddEquation;
+    material.blendSrc = THREE.OneFactor;
+    material.blendDst = THREE.ZeroFactor;
+    material.blendSrcAlpha = THREE.OneFactor;
+    material.blendDstAlpha = THREE.ZeroFactor;
     return material;
 }

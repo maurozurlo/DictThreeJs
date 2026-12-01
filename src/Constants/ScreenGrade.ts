@@ -72,3 +72,13 @@ export const SCREEN_GRADE_BY_TIER: Record<ScreenGradeTier, ScreenGradeParams> = 
 
 /** Seconds a tier change takes to fade from the old grade to the new one. */
 export const SCREEN_GRADE_FADE_SECONDS = 2.5;
+
+/**
+ * Grade-exempt marker: a material that writes exactly this alpha (premultiplied colour, replace
+ * blending) is passed through the grade untouched and made opaque again — e.g. the Doom-fire
+ * flames stay vivid in the grey poor tier. Partially covered MSAA edge pixels average out of the
+ * band and are graded normally; opaque geometry (alpha 1) and empty sky (alpha 0) never match.
+ */
+export const SCREEN_GRADE_EXEMPT_ALPHA = 0.96;
+/** Half-width of the alpha band read as "exempt" (half-float steps near 0.96 are ~0.0005). */
+export const SCREEN_GRADE_EXEMPT_BAND = 0.004;

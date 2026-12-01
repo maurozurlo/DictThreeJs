@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { SCREEN_GRADE_BY_TIER, SCREEN_GRADE_FADE_SECONDS } from '../../../src/Constants/ScreenGrade';
+import {
+    SCREEN_GRADE_BY_TIER, SCREEN_GRADE_EXEMPT_ALPHA, SCREEN_GRADE_EXEMPT_BAND, SCREEN_GRADE_FADE_SECONDS,
+} from '../../../src/Constants/ScreenGrade';
 import { vehicleTierFor } from '../../../src/Utils/VehiclePool';
 import {
     lerpScreenGrade,
@@ -98,5 +100,30 @@ describe('screen grade fade', () => {
     it('test_zero_duration_snaps_to_target', () => {
         const f = retargetScreenGradeFade(settledFade(poor), normal, 0);
         expect(sampleScreenGradeFade(f, 0)).toEqual(normal);
+    });
+});
+
+describe('grade-exempt alpha marker', () => {
+    const inBand = (a: number) => Math.abs(a - SCREEN_GRADE_EXEMPT_ALPHA) < SCREEN_GRADE_EXEMPT_BAND;
+
+    it('test_screen_grade_exempt_marker_excludes_opaque_and_empty', () => {
+        expect(inBand(SCREEN_GRADE_EXEMPT_ALPHA)).toBe(true);
+        expect(inBand(1)).toBe(false);
+        expect(inBand(0)).toBe(false);
+    });
+
+    it('test_screen_grade_exempt_marker_excludes_4x_msaa_edge_mixes', () => {
+        // A pixel only partly covered by an exempt fragment averages its 4 samples with
+        // opaque (1) or empty (0) neighbours — none of those mixes may read as exempt.
+        for (let k = 1; k <= 3; k++) {
+            const frac = k / 4;
+            expect(inBand(frac * SCREEN_GRADE_EXEMPT_ALPHA + (1 - frac))).toBe(false);
+            expect(inBand(frac * SCREEN_GRADE_EXEMPT_ALPHA)).toBe(false);
+        }
+    });
+
+    it('test_screen_grade_exempt_band_wider_than_half_float_step', () => {
+        // Half-float spacing in [0.5, 1) is 2^-11; the band must survive that rounding.
+        expect(SCREEN_GRADE_EXEMPT_BAND).toBeGreaterThan(2 ** -11);
     });
 });
