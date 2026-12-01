@@ -27,6 +27,8 @@ export function Scene() {
     const tab = useGameStore((s) => s.tabs.activeTab);
     const debug = useGameStore((s) => s.debug.enabled);
     const freeCam = useGameStore((s) => s.debug.freeCam);
+    // The debug walker (inside StreetView) brings its own orbit camera.
+    const walking = useGameStore((s) => s.debug.walkMode) && debug && tab === Tabs.Street;
     const repStatuses = useGameStore((s) => s.gameManagement.representativeStatuses);
     useCameraSwitcher(debug);
 
@@ -48,7 +50,7 @@ export function Scene() {
 
             <pointLight position={[-1.335, 0.642, -0.09]} intensity={.2} />
             <pointLight position={[-0.769, 0.734, -0.393]} intensity={.3} />
-            {debug && freeCam ? <CameraControllerFree /> : <CameraController />}
+            {walking ? null : debug && freeCam ? <CameraControllerFree /> : <CameraController />}
             {roomVisible ? <MainModel executions={runs} onExecutionDone={finishExecution} repRigs={repRigs} /> : null}
             {(['business', 'people', 'military'] as const).map((p) => repOnStage(p) && (
                 <Representative key={p} power={p} rigRef={rigRefs[p]} interactive={repStatuses[p] === 'active'} />

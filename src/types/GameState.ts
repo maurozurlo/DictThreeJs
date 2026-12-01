@@ -208,10 +208,13 @@ export type GameState = {
         selectorOpen: boolean;
         /** When true, the free-fly camera takes over (debug only). Off = fixed CameraController. */
         freeCam: boolean;
+        /** When true (Street tab), a third-person avatar walks the street with collision (debug only). Excludes freeCam. */
+        walkMode: boolean;
         setDebugMode: (enabled: boolean) => void;
         setFov: (fov: number) => void;
         toggleSelector: () => void;
         setFreeCam: (freeCam: boolean) => void;
+        setWalkMode: (walkMode: boolean) => void;
     },
     scene: {
         camera: CameraState;

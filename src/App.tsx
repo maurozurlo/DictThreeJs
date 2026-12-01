@@ -30,6 +30,8 @@ export default function App() {
   const setCameraFov = useGameStore((s) => s.scene.camera.setCameraFov);
   const freeCam = useGameStore((s) => s.debug.freeCam);
   const setFreeCam = useGameStore((s) => s.debug.setFreeCam);
+  const walkMode = useGameStore((s) => s.debug.walkMode);
+  const setWalkMode = useGameStore((s) => s.debug.setWalkMode);
   const tab = useGameStore(s => s.tabs.activeTab)
   const phase = useGameStore(s => s.gameManagement.phase)
   const specialFaction = useGameStore(s => s.specialEnding.faction)
@@ -58,6 +60,14 @@ export default function App() {
             <input type="checkbox" checked={freeCam} onChange={(e) => setFreeCam(e.target.checked)} />
             free cam{freeCam ? ` (FOV ${debugFov}, right-click to look, scroll to adjust · I to save pos)` : ''}
           </label>
+          {tab === Tabs.Street && <>
+            &nbsp;|&nbsp;
+            <label>
+              {/* blur: Space jumps while walking and must not re-toggle this box */}
+              <input type="checkbox" checked={walkMode} onChange={(e) => { setWalkMode(e.target.checked); e.currentTarget.blur(); }} />
+              walk{walkMode ? ' (WASD · Shift run · Space jump · R respawn · right-click to look · wheel zoom)' : ''}
+            </label>
+          </>}
           &nbsp;|&nbsp; cam FOV:&nbsp;
           {cameraHFov != null
             ? <span>{cameraHFov}° hFOV (aspect-derived)</span>
@@ -77,7 +87,7 @@ export default function App() {
         </div>
         {debugEnabled && <DebugRecurringOverlay />}
         {debugEnabled && <DebugSelectorOverlay />}
-        {debugEnabled && tab === Tabs.Street && <DebugPlacementOverlay />}
+        {debugEnabled && tab === Tabs.Street && !walkMode && <DebugPlacementOverlay />}
         <Navbar transitionTo={transitionTo} revealAcked={revealAcked} />
         <FadeOverlay visible={fading} />
         <TabManager />

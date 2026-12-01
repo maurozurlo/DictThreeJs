@@ -21,6 +21,10 @@ import { STREET_SIDEWALK_Y } from '../Constants/Traffic';
 import { STREET_PLAN } from '../assets/data/road-plans';
 import { isInspectable } from '../Utils/StreetInspect';
 import { INSPECT_HOVER_EMISSIVE, INSPECT_SELECTED_EMISSIVE } from '../Constants/StreetInspect';
+import { STREET_COLLIDER_GROUP } from '../Constants/DebugWalk';
+import DebugWalker from './DebugWalker';
+import { DoomFireDriver, applyDoomFire } from './DoomFire';
+import { DOOM_FIRE_MATERIALS } from '../Constants/DoomFire';
 
 const DESELECT = (() => {
     const { min, max } = STREET_PLAN.bounds;
@@ -165,24 +169,30 @@ function PlacedObject({ placement, textures, selected, onSelect, editKey, gizmo 
                 const alphaProps = transparent
                     ? { transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }
                     : {};
-                return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, metalness: 0, ...alphaProps });
+                const std = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, metalness: 0, ...alphaProps });
+                // Burning barrels: flame / smoke cards drawn from the Doom fire sims.
+                return DOOM_FIRE_MATERIALS.includes(baseName) ? applyDoomFire(std, placement.instanceId) : std;
             }
             // Keep the embedded texture; clone so the inspector highlight lights this instance only.
             if ((mat as THREE.MeshStandardMaterial).map) return mat.clone();
             return new THREE.MeshStandardMaterial({ color: fallback, roughness: 0.9, metalness: 0 });
         };
         const g = (gltf.scene as THREE.Group).clone(true);
+        // Debug walk: lets the collider snapshot tell which model a mesh belongs to.
+        g.userData.modelName = placement.modelName;
         g.traverse((child) => {
             const mesh = child as THREE.Mesh;
             if (!mesh.isMesh) return;
-            mesh.castShadow = true;
+            const fire = (Array.isArray(mesh.material) ? mesh.material : [mesh.material])
+                .some((m) => DOOM_FIRE_MATERIALS.includes(normalizeTexName(m.name ?? '')));
+            mesh.castShadow = !fire; // animated flame / smoke cards would cast a static shadow
             mesh.receiveShadow = true;
             mesh.material = Array.isArray(mesh.material)
                 ? mesh.material.map(pickMaterial)
                 : pickMaterial(mesh.material);
         });
         return g;
-    }, [gltf, textures, placement.modelName, variantSuffix]);
+    }, [gltf, textures, placement.modelName, placement.instanceId, variantSuffix]);
 
     // Inspector highlight: emissive tint while selected (stronger) or hovered. The debug
     // editor's tints sit between them (gizmo spot) and below hover (edited this session).
@@ -325,6 +335,7 @@ function PlacedObjects({ placements, selectedInstanceId, onSelect, editing }: {
 function StreetView() {
     const activeTab = useGameStore((s) => s.tabs.activeTab);
     const debugEnabled = useGameStore((s) => s.debug.enabled);
+    const walkMode = useGameStore((s) => s.debug.walkMode);
     const layout = useStreetLayout();
     // Debug placement editor: moved / turned objects render (and steer the sim) at their edit.
     const edits = useDebugEditStore((s) => s.edits);
@@ -357,6 +368,7 @@ function StreetView() {
     return (
         <group position={[0, 0, 0]}>
             <StreetSimDriver />
+            <DoomFireDriver />
             {/* Click catcher over the whole street floor — clicking empty ground clears the
                 inspector selection (two triangles, cheaper to raycast than the street meshes) */}
             <mesh
@@ -372,16 +384,25 @@ function StreetView() {
                 <meshBasicMaterial transparent opacity={0} depthWrite={false} />
             </mesh>
 
-            {/* Street floor generated from the active road plan (ADR-0014) */}
-            <Suspense fallback={null}>
-                <RoadSurface />
-            </Suspense>
+            {/* Static street geometry — also what the debug walker collides with */}
+            <group name={STREET_COLLIDER_GROUP}>
+                {/* Street floor generated from the active road plan (ADR-0014) */}
+                <Suspense fallback={null}>
+                    <RoadSurface />
+                </Suspense>
 
+                {/* IDE/IPL placed objects — GLBs textured from public/textures by material name */}
+                <Suspense fallback={null}>
+                    <PlacedObjects placements={placements} selectedInstanceId={selectedInstanceId} onSelect={selectProp} editing={debugEnabled} />
+                </Suspense>
+            </group>
 
-            {/* IDE/IPL placed objects — GLBs textured from public/textures by material name */}
-            <Suspense fallback={null}>
-                <PlacedObjects placements={placements} selectedInstanceId={selectedInstanceId} onSelect={selectProp} editing={debugEnabled} />
-            </Suspense>
+            {/* Debug: third-person walk with collision (owns the camera while on) */}
+            {debugEnabled && walkMode ? (
+                <Suspense fallback={null}>
+                    <DebugWalker />
+                </Suspense>
+            ) : null}
 
             {/* Citizens — simulation entities rendered as animated models (roles,
                 skin tones, props). Replaces the old box peds (Story 7-4/7-5). */}

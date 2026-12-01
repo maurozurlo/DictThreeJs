@@ -39,6 +39,7 @@ const INITIAL_STATE = ({ set, get }: {
         fov: 34,
         selectorOpen: false,
         freeCam: false,
+        walkMode: false,
         setDebugMode: (enabled: boolean) => set((state) => ({
             debug: { ...state.debug, enabled },
         })),
@@ -49,7 +50,10 @@ const INITIAL_STATE = ({ set, get }: {
             debug: { ...state.debug, selectorOpen: !state.debug.selectorOpen },
         })),
         setFreeCam: (freeCam: boolean) => set((state) => ({
-            debug: { ...state.debug, freeCam },
+            debug: { ...state.debug, freeCam, walkMode: freeCam ? false : state.debug.walkMode },
+        })),
+        setWalkMode: (walkMode: boolean) => set((state) => ({
+            debug: { ...state.debug, walkMode, freeCam: walkMode ? false : state.debug.freeCam },
         })),
     },
     scene: {
